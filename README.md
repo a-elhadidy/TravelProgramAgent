@@ -160,22 +160,6 @@ Then either:
 
 `ipython` is needed only for `narrate_my_trip`, which uses IPython's `display`.
 
-## Challenges and Notes
-
-* **Escaping braces in f-strings.** The ReAct prompt is an f-string, so its JSON examples use `{{ }}`.
-* **Exact tool argument names.** `input_expression`, `date`, `city`, `travel_plan` and `final_output` must match the Python parameters exactly, or the tool call fails.
-* **Datetime formats.** Activity times and plan dates must be in formats that Pydantic can parse.
-* **Schema-shaped output.** Both agents must return JSON that validates as `TravelPlan`. `repair_json` handles small formatting slips.
-* **Stochastic results.** The LLM gives different answers each run, so the ReAct loop may need several eval and fix rounds.
-
-## Limitations
-
-* Weather and activities are **mocked**. Data exists only for AgentsVille from 2025-06-10 to 2025-06-15.
-* The field-by-field comparison in `eval_itinerary_events_match_actual_events` is commented out. That eval only checks that each activity ID exists, not that the copied details are accurate.
-* The prompt text still has leftover template markers (`< --`) and typos. They don't break anything, but cleaning them up could improve the output.
-* `TRAVELER_FEEDBACK` asks for at least **one** activity a day, while the project brief mentions **two**.
-* `narrate_my_trip` is built for Jupyter. In a script the Markdown narration shows only as a placeholder, and you need to open the `.mp3` to hear it.
-
 ## Future Improvements
 
 * Give the model clearer, structured feedback on why each eval failed.

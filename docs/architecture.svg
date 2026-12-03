@@ -1,0 +1,184 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1180" width="1200" height="1180" font-family="Segoe UI, Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#475569"/>
+    </marker>
+    <marker id="arrO" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#c2410c"/>
+    </marker>
+    <style>
+      .h   { font-size: 24px; font-weight: 700; fill: #0f172a; }
+      .sec { font-size: 16px; font-weight: 700; fill: #0f172a; }
+      .t   { font-size: 14px; font-weight: 600; fill: #0f172a; }
+      .s   { font-size: 12px; fill: #334155; }
+      .xs  { font-size: 11px; fill: #64748b; }
+      .code{ font-size: 11px; fill: #1e293b; font-family: Consolas, Menlo, monospace; }
+      .lbl { font-size: 11.5px; fill: #475569; font-style: italic; }
+      .line{ stroke: #475569; stroke-width: 1.6; fill: none; }
+      .loop{ stroke: #c2410c; stroke-width: 1.8; fill: none; }
+      .dash{ stroke: #475569; stroke-width: 1.4; fill: none; stroke-dasharray: 5 4; }
+    </style>
+  </defs>
+
+  <rect width="1200" height="1180" fill="#ffffff"/>
+  <text x="600" y="38" text-anchor="middle" class="h">AgentsVille Trip Planner: Architecture</text>
+  <text x="600" y="62" text-anchor="middle" class="s">project_starter.py + project_lib.py: role-based prompting · chain-of-thought · evals · ReAct feedback loop</text>
+
+  <!-- ============ INPUTS ============ -->
+  <rect x="40" y="85" width="340" height="88" rx="10" fill="#f1f5f9" stroke="#94a3b8"/>
+  <text x="210" y="110" text-anchor="middle" class="t">VACATION_INFO_DICT</text>
+  <text x="210" y="130" text-anchor="middle" class="s">travelers + interests, destination,</text>
+  <text x="210" y="146" text-anchor="middle" class="s">arrival / departure dates, budget</text>
+  <text x="210" y="163" text-anchor="middle" class="xs">validated by Pydantic → VacationInfo</text>
+
+  <rect x="430" y="85" width="340" height="88" rx="10" fill="#f1f5f9" stroke="#94a3b8"/>
+  <text x="600" y="110" text-anchor="middle" class="t">Mocked APIs (project_lib.py)</text>
+  <text x="600" y="130" text-anchor="middle" class="code">call_weather_api_mocked(date, city)</text>
+  <text x="600" y="146" text-anchor="middle" class="code">call_activities_api_mocked(date, city)</text>
+  <text x="600" y="162" text-anchor="middle" class="code">call_activity_by_id_api_mocked(id)</text>
+
+  <rect x="820" y="85" width="340" height="88" rx="10" fill="#f1f5f9" stroke="#94a3b8"/>
+  <text x="990" y="110" text-anchor="middle" class="t">OpenAI client</text>
+  <text x="990" y="130" text-anchor="middle" class="s">base_url = openai.vocareum.com/v1</text>
+  <text x="990" y="146" text-anchor="middle" class="s">api_key from OPENAI_API_KEY (.env)</text>
+  <text x="990" y="163" text-anchor="middle" class="xs">MODEL = gpt-4.1-mini  ·  gpt-4.1 for the feedback judge</text>
+
+  <!-- ============ STAGE 1 ============ -->
+  <rect x="40" y="205" width="730" height="80" rx="10" fill="#e0f2fe" stroke="#0284c7"/>
+  <text x="58" y="230" class="sec">① Data gathering</text>
+  <text x="58" y="252" class="s">For every date from arrival to departure (pd.date_range), call the mocked APIs.</text>
+  <text x="58" y="270" class="code">weather_for_dates_df   ·   activities_for_dates_df   (pandas DataFrames)</text>
+  <path d="M210,173 L210,203" class="line" marker-end="url(#arr)"/>
+  <path d="M600,173 L600,203" class="line" marker-end="url(#arr)"/>
+
+  <!-- data models panel -->
+  <rect x="820" y="205" width="340" height="195" rx="10" fill="#fafafa" stroke="#cbd5e1"/>
+  <text x="838" y="229" class="sec">Pydantic data models</text>
+  <text x="838" y="252" class="code">Traveler(name, age, interests)</text>
+  <text x="838" y="270" class="code">VacationInfo(travelers, destination,</text>
+  <text x="838" y="284" class="code">  date_of_arrival, date_of_departure, budget)</text>
+  <text x="838" y="304" class="code">TravelPlan(city, start_date, end_date,</text>
+  <text x="838" y="318" class="code">  total_cost, itinerary_days[])</text>
+  <text x="838" y="336" class="code"> └ ItineraryDay(date, weather, recs[])</text>
+  <text x="838" y="352" class="code">    ├ Weather(temperature, unit, condition)</text>
+  <text x="838" y="368" class="code">    └ ActivityRecommendation(activity, reasons)</text>
+  <text x="838" y="384" class="code">       └ Activity(id, name, times, location, price…)</text>
+
+  <!-- ============ STAGE 2 ============ -->
+  <rect x="40" y="315" width="730" height="85" rx="10" fill="#dcfce7" stroke="#16a34a"/>
+  <text x="58" y="340" class="sec">② ItineraryAgent (ChatAgent): one chain-of-thought LLM call</text>
+  <text x="58" y="362" class="s">System prompt: Role · Task · Output Format (ANALYSIS + FINAL OUTPUT JSON) · Context (weather + activities)</text>
+  <text x="58" y="381" class="code">get_itinerary(vacation_info) → parse ```json``` → TravelPlan.model_validate_json → travel_plan_1</text>
+  <path d="M405,285 L405,313" class="line" marker-end="url(#arr)"/>
+
+  <!-- ============ STAGE 3 ============ -->
+  <rect x="40" y="430" width="1120" height="190" rx="10" fill="#fff7ed" stroke="#ea580c"/>
+  <text x="58" y="455" class="sec">③ Evaluation: get_eval_results(vacation_info, plan, ALL_EVAL_FUNCTIONS) → EvaluationResults(success, failures)</text>
+  <text x="58" y="474" class="xs">Each eval raises AgentError on failure; failures are collected rather than stopping the run.</text>
+  <path d="M405,400 L405,428" class="line" marker-end="url(#arr)"/>
+
+  <g>
+    <rect x="58"  y="488" width="258" height="52" rx="8" fill="#ffffff" stroke="#fdba74"/>
+    <text x="70"  y="508" class="code">eval_start_end_dates_match</text>
+    <text x="70"  y="526" class="xs">plan dates = arrival / departure</text>
+
+    <rect x="330" y="488" width="258" height="52" rx="8" fill="#ffffff" stroke="#fdba74"/>
+    <text x="342" y="508" class="code">eval_total_cost_is_accurate</text>
+    <text x="342" y="526" class="xs">total_cost = sum of activity prices</text>
+
+    <rect x="602" y="488" width="258" height="52" rx="8" fill="#ffffff" stroke="#fdba74"/>
+    <text x="614" y="508" class="code">eval_total_cost_is_within_budget</text>
+    <text x="614" y="526" class="xs">total_cost ≤ budget</text>
+
+    <rect x="874" y="488" width="268" height="52" rx="8" fill="#ffffff" stroke="#fdba74"/>
+    <text x="886" y="508" class="code">eval_itinerary_events_match_actual_events</text>
+    <text x="886" y="526" class="xs">every activity_id exists (no hallucinations)</text>
+
+    <rect x="58"  y="552" width="258" height="52" rx="8" fill="#ffffff" stroke="#fdba74"/>
+    <text x="70"  y="572" class="code">eval_itinerary_satisfies_interests</text>
+    <text x="70"  y="590" class="xs">each traveler gets ≥ 1 matching activity</text>
+
+    <rect x="330" y="552" width="390" height="52" rx="8" fill="#fef3c7" stroke="#d97706"/>
+    <text x="342" y="572" class="code">eval_activities_and_weather_are_compatible   [LLM]</text>
+    <text x="342" y="590" class="xs">LLM judge (gpt-4.1-mini): IS_COMPATIBLE / IS_INCOMPATIBLE per activity</text>
+
+    <rect x="734" y="552" width="408" height="52" rx="8" fill="#fef3c7" stroke="#d97706"/>
+    <text x="746" y="572" class="code">eval_traveler_feedback_is_incorporated   [LLM]</text>
+    <text x="746" y="590" class="xs">LLM judge (gpt-4.1): TRAVELER_FEEDBACK → FULLY_INCORPORATED?</text>
+  </g>
+
+  <!-- ============ STAGE 4 ============ -->
+  <rect x="40" y="650" width="1120" height="330" rx="10" fill="#ede9fe" stroke="#7c3aed"/>
+  <text x="58" y="676" class="sec">④ ItineraryRevisionAgent (ChatAgent): ReAct loop  ·  run_react_cycle(travel_plan_1, max_steps=15)</text>
+  <text x="58" y="696" class="xs">Starts from travel_plan_1 + its eval failures + TRAVELER_FEEDBACK; repeats THOUGHT → ACTION → OBSERVATION until final_answer_tool.</text>
+  <path d="M405,620 L405,648" class="line" marker-end="url(#arr)"/>
+  <text x="415" y="640" class="lbl">travel_plan_1</text>
+
+  <!-- cycle -->
+  <rect x="58"  y="720" width="165" height="74" rx="10" fill="#ffffff" stroke="#7c3aed"/>
+  <text x="140" y="745" text-anchor="middle" class="t">LLM: THOUGHT</text>
+  <text x="140" y="764" text-anchor="middle" class="xs">reasoning about what</text>
+  <text x="140" y="779" text-anchor="middle" class="xs">to check / fix next</text>
+
+  <rect x="248" y="720" width="175" height="74" rx="10" fill="#ffffff" stroke="#7c3aed"/>
+  <text x="335" y="745" text-anchor="middle" class="t">LLM: ACTION</text>
+  <text x="335" y="764" text-anchor="middle" class="code">{"tool_name": …,</text>
+  <text x="335" y="779" text-anchor="middle" class="code"> "arguments": {…}}</text>
+
+  <rect x="448" y="720" width="190" height="74" rx="10" fill="#ffffff" stroke="#7c3aed"/>
+  <text x="543" y="745" text-anchor="middle" class="t">Python executes</text>
+  <text x="543" y="764" text-anchor="middle" class="xs">repair_json → json.loads</text>
+  <text x="543" y="779" text-anchor="middle" class="code">get_observation_string()</text>
+
+  <rect x="663" y="720" width="150" height="74" rx="10" fill="#ffffff" stroke="#7c3aed"/>
+  <text x="738" y="745" text-anchor="middle" class="t">OBSERVATION</text>
+  <text x="738" y="764" text-anchor="middle" class="xs">tool result added</text>
+  <text x="738" y="779" text-anchor="middle" class="xs">as a user message</text>
+
+  <path d="M223,757 L246,757" class="loop" marker-end="url(#arrO)"/>
+  <path d="M423,757 L446,757" class="loop" marker-end="url(#arrO)"/>
+  <path d="M638,757 L661,757" class="loop" marker-end="url(#arrO)"/>
+  <path d="M738,794 L738,822 L140,822 L140,796" class="loop" marker-end="url(#arrO)"/>
+  <text x="440" y="838" text-anchor="middle" class="lbl">repeat (≤ 15 steps)</text>
+
+  <!-- final answer exit -->
+  
+  <path d="M335,794 L335,868" class="line" marker-end="url(#arr)"/>
+  <rect x="58" y="870" width="500" height="92" rx="10" fill="#dcfce7" stroke="#16a34a"/>
+  <text x="76" y="894" class="t">ACTION = final_answer_tool → loop ends</text>
+  <text x="76" y="914" class="code">TravelPlan.model_validate(arguments["final_output"])</text>
+  <text x="76" y="934" class="s">→ travel_plan_2 (revised itinerary)</text>
+  <text x="76" y="952" class="xs">The prompt only allows this after run_evals_tool shows that every eval passes.</text>
+
+  <!-- tools -->
+  <rect x="840" y="715" width="305" height="250" rx="10" fill="#ffffff" stroke="#7c3aed"/>
+  <text x="858" y="740" class="sec">Tools (ALL_TOOLS)</text>
+  <text x="858" y="764" class="code">calculator_tool(input_expression)</text>
+  <text x="858" y="780" class="xs">numexpr arithmetic; LLMs are bad at sums</text>
+  <text x="858" y="806" class="code">get_activities_by_date_tool(date, city)</text>
+  <text x="858" y="822" class="xs">real activities for a day → no hallucinations</text>
+  <text x="858" y="848" class="code">run_evals_tool(travel_plan)</text>
+  <text x="858" y="864" class="xs">runs all 7 evals → {success, failures}</text>
+  <text x="858" y="890" class="code">final_answer_tool(final_output)</text>
+  <text x="858" y="906" class="xs">signals the loop to stop</text>
+  <text x="858" y="934" class="xs">Descriptions come from docstrings via</text>
+  <text x="858" y="950" class="code">get_tool_descriptions_string()</text>
+  <path d="M543,720 L543,706 L990,706 L990,713" class="line" marker-end="url(#arr)"/>
+  <text x="770" y="701" class="lbl">calls the named tool</text>
+
+  <!-- run_evals link back to stage 3 -->
+  <path d="M1152,848 L1172,848 L1172,610 L1144,610" class="dash" marker-end="url(#arr)"/>
+  <text x="1168" y="640" text-anchor="end" class="lbl">re-uses evals</text>
+
+  <!-- ============ STAGE 5 ============ -->
+  <rect x="40" y="1010" width="1120" height="95" rx="10" fill="#f1f5f9" stroke="#94a3b8"/>
+  <text x="58" y="1035" class="sec">⑤ Final check &amp; output</text>
+  <text x="58" y="1057" class="code">assert get_eval_results(vacation_info, travel_plan_2, ALL_EVAL_FUNCTIONS).success</text>
+  <text x="58" y="1077" class="s">→ print one table per day (date, weather, activities)  →  narrate_my_trip(): fun LLM narration (Markdown) + text-to-speech .mp3</text>
+  <text x="58" y="1095" class="xs">The script stops with an AssertionError if the revised plan still fails an eval.</text>
+  <path d="M300,962 L300,1008" class="line" marker-end="url(#arr)"/>
+
+  <!-- legend -->
+  <text x="40" y="1135" class="xs">Colours: blue = data · green = itinerary produced · orange = evaluation · purple = ReAct revision agent · [LLM] = eval that calls an LLM.</text>
+  <text x="40" y="1153" class="xs">Both agents subclass project_lib.ChatAgent (holds system_prompt + message history; chat() / get_response() wrap client.chat.completions).</text>
+</svg>
